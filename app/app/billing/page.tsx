@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Download, Crown, Sparkles } from "lucide-react";
+import { Check, Download, Crown, Sparkles, Loader2 } from "lucide-react";
 import {
   Card,
   CardHeader,
@@ -27,15 +27,66 @@ import { toast } from "@/hooks/use-toast";
 
 export default function BillingPage() {
   const [annual, setAnnual] = React.useState(true);
+  const [loadingPlan, setLoadingPlan] = React.useState<string | null>(null);
+  const [portalLoading, setPortalLoading] = React.useState(false);
 
   const currentPlan = getPlan(currentUser.plan);
 
-  const handlePlanChange = (planName: string) => {
-    toast({
-      title: "Changement de plan",
-      description: `Vous passez au plan ${planName}.`,
-      variant: "success",
-    });
+  // Initiate a Stripe Checkout session for a plan upgrade.
+  const handlePlanChange = async (planId: string, planName: string) => {
+    setLoadingPlan(planId);
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId, billingCycle: annual ? "annual" : "monthly" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error ?? "Erreur");
+      }
+      // Stripe mode returns a URL to redirect to; mock mode returns the billing page.
+      if (data.data?.url) {
+        window.location.href = data.data.url;
+        return;
+      }
+      toast({
+        title: "Changement de plan",
+        description: `Vous passez au plan ${planName}.`,
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: "Erreur",
+        description: err instanceof Error ? err.message : "Échec du changement de plan.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingPlan(null);
+    }
+  };
+
+  // Open the Stripe Customer Portal for self-service subscription management.
+  const handlePortal = async () => {
+    setPortalLoading(true);
+    try {
+      const res = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error ?? "Erreur");
+      }
+      if (data.data?.url) {
+        window.location.href = data.data.url;
+      }
+    } catch (err) {
+      toast({
+        title: "Erreur",
+        description: err instanceof Error ? err.message : "Échec de l'ouverture du portail.",
+        variant: "destructive",
+      });
+    } finally {
+      setPortalLoading(false);
+    }
   };
 
   return (
@@ -85,7 +136,10 @@ export default function BillingPage() {
             </div>
             <div className="flex gap-2">
               <Button variant="outline">Annuler</Button>
-              <Button variant="gradient">Changer de plan</Button>
+              <Button variant="gradient" onClick={handlePortal} disabled={portalLoading}>
+                {portalLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Gérer l'abonnement
+              </Button>
             </div>
           </div>
         </CardContent>
@@ -141,10 +195,19 @@ export default function BillingPage() {
                   <Button
                     variant={plan.popular ? "gradient" : "outline"}
                     className="w-full"
-                    disabled={isCurrent}
-                    onClick={() => handlePlanChange(plan.name)}
+                    disabled={isCurrent || loadingPlan === plan.id}
+                    onClick={() => handlePlanChange(plan.id, plan.name)}
                   >
-                    {isCurrent ? "Plan actuel" : "Choisir"}
+                    {loadingPlan === plan.id ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Redirection...
+                      </>
+                    ) : isCurrent ? (
+                      "Plan actuel"
+                    ) : (
+                      "Choisir"
+                    )}
                   </Button>
                 </CardContent>
               </Card>

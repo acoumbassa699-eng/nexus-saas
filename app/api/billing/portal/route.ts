@@ -1,16 +1,31 @@
 import { NextRequest } from "next/server";
-import { success } from "@/lib/api";
+import { success, error } from "@/lib/api";
 import { requireUser } from "@/lib/auth-api";
+import { createPortalSession, StripeError } from "@/lib/stripe/service";
+import { isStripeConfigured, env } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
   const authResult = requireUser(request);
   if (authResult instanceof Response) return authResult;
+  const user = authResult;
 
-  // In production: create a Stripe Customer Portal session.
+  // ---- Stripe mode ----
+  if (isStripeConfigured()) {
+    try {
+      const { url } = await createPortalSession({
+        userId: user.id,
+        returnUrl: `${env.appUrl}/app/billing`,
+      });
+      return success({ url }, 200, "Portail client ouvert.");
+    } catch (err) {
+      const message = err instanceof StripeError ? err.message : "Erreur lors de l'ouverture du portail client.";
+      return error(message, 400);
+    }
+  }
+
+  // ---- Mock mode ----
   return success(
-    {
-      url: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.nexus.io"}/app/billing`,
-    },
+    { url: `${env.appUrl}/app/billing` },
     200,
     "Portail client ouvert."
   );

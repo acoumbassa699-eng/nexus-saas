@@ -40,17 +40,33 @@ export function SocialAuthButtons() {
   const router = useRouter();
 
   const handleOAuth = async (provider: "google" | "github") => {
-    toast({
-      title: `Connexion ${provider === "google" ? "Google" : "GitHub"}`,
-      description: "Redirection vers le fournisseur d'identité...",
-    });
-    await new Promise((r) => setTimeout(r, 1500));
-    toast({
-      title: "Connexion réussie",
-      description: "Bienvenue sur Nexus !",
-      variant: "success",
-    });
-    router.push("/app/dashboard");
+    try {
+      const res = await fetch("/api/auth/oauth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider }),
+      });
+      const data = await res.json();
+
+      // If a redirect URL was returned (Supabase configured), follow it.
+      if (data?.data?.url) {
+        window.location.href = data.data.url;
+        return;
+      }
+      // Mock mode — go straight to the dashboard.
+      toast({
+        title: "Connexion réussie",
+        description: "Bienvenue sur Nexus !",
+        variant: "success",
+      });
+      router.push("/app/dashboard");
+    } catch {
+      toast({
+        title: "Erreur",
+        description: "La connexion a échoué. Réessayez.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

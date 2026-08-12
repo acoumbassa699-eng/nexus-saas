@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { success, error, validateBody } from "@/lib/api";
 import { isValidEmail } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/env";
 
 interface ForgotPasswordBody {
   email: string;
@@ -15,8 +17,17 @@ export async function POST(request: NextRequest) {
 
   if (!isValidEmail(body.email)) return error("Email invalide", 422);
 
-  // In production: generate a reset token, store it with expiry, send email.
-  // Always return success to avoid email enumeration.
+  // ---- Supabase mode ----
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    if (supabase) {
+      await supabase.auth.resetPasswordForEmail(body.email, {
+        redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/auth/callback?next=/settings`,
+      });
+      // Always return success to avoid email enumeration.
+    }
+  }
+
   return success(
     { email: body.email, sent: true },
     200,

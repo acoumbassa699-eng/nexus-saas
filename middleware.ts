@@ -1,14 +1,14 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { env, isSupabaseConfigured } from "@/lib/env";
 
 // Paths that require authentication.
 const protectedPaths = ["/app", "/admin"];
 // Paths reserved for authenticated users only (redirect to dashboard if logged in).
 const authPaths = ["/login", "/signup", "/forgot-password", "/verify-email"];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get("nexus-session")?.value;
 
   // Allow static assets and API routes to pass through.
   if (
@@ -19,8 +19,53 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Protect app & admin routes — this is a mock layer.
-  // In production, verify the JWT/session server-side here.
+  // ---- Supabase mode: refresh session + route protection ----
+  if (isSupabaseConfigured()) {
+    let response = NextResponse.next({ request });
+
+    const supabase = createServerClient(
+      env.supabaseUrl,
+      env.supabaseAnonKey,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              request.cookies.set(name, value);
+              response.cookies.set(name, value, options);
+            });
+          },
+        },
+      }
+    );
+
+    // Refresh the session — this is the core of Supabase SSR auth.
+    await supabase.auth.getUser();
+
+    const hasSession = request.cookies.getAll().some((c) =>
+      c.name.startsWith("sb-") && c.name.includes("auth-token")
+    );
+
+    if (protectedPaths.some((p) => pathname.startsWith(p))) {
+      if (!hasSession) {
+        const loginUrl = new URL("/login", request.url);
+        loginUrl.searchParams.set("callbackUrl", pathname);
+        return NextResponse.redirect(loginUrl);
+      }
+    }
+
+    if (authPaths.includes(pathname) && hasSession) {
+      return NextResponse.redirect(new URL("/app/dashboard", request.url));
+    }
+
+    return response;
+  }
+
+  // ---- Mock mode: simple cookie-based guard (demo only) ----
+  const token = request.cookies.get("nexus-session")?.value;
+
   if (protectedPaths.some((p) => pathname.startsWith(p))) {
     if (!token) {
       const loginUrl = new URL("/login", request.url);
@@ -29,7 +74,6 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Redirect authenticated users away from auth pages.
   if (authPaths.includes(pathname) && token) {
     return NextResponse.redirect(new URL("/app/dashboard", request.url));
   }
