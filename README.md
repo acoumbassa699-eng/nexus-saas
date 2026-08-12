@@ -145,19 +145,18 @@ cp .env.example .env.local
 npm run dev
 ```
 
-L'application est accessible sur `http://localhost:3000`.
+L'application est accessible sur `http://localhost:12000`.
 
 ### Scripts
 
 | Commande | Description |
 |----------|-------------|
-| `npm run dev` | Serveur de développement |
+| `npm run dev` | Serveur de développement (port 12000) |
+| `npm run dev:work2` | Serveur de développement (port 12001) |
 | `npm run build` | Build de production |
 | `npm run start` | Serveur de production |
 | `npm run lint` | Linting ESLint |
-| `npx prisma generate` | Générer le client Prisma |
-| `npx prisma migrate dev` | Créer une migration |
-| `npx prisma studio` | Interface de base de données |
+| `npm run type-check` | Vérification TypeScript (`tsc --noEmit`) |
 
 ---
 
@@ -174,24 +173,103 @@ L'application est accessible sur `http://localhost:3000`.
 
 ---
 
+## 🗄️ Configuration Supabase
+
+La base de données et l'authentification reposent sur Supabase (Postgres + Auth + RLS).
+
+1. Créez un projet sur [supabase.com](https://supabase.com).
+2. Dans **Project Settings → API**, copiez :
+   - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (⚠️ server-only, jamais exposée au client)
+3. Activez les providers OAuth dans **Authentication → Providers** (Google, GitHub).
+4. Appliquez les migrations SQL (depuis la racine du projet) :
+
+   ```bash
+   # Option A — Supabase CLI (recommandé)
+   npx supabase link --project-ref <project-ref>
+   npx supabase db push --linked
+
+   # Option B — SQL Editor (Dashboard)
+   # Exécutez dans l'ordre :
+   #   supabase/migrations/0001_init.sql
+   #   supabase/migrations/0002_integrations_automation.sql
+   #   supabase/migrations/0003_n8n_engine.sql
+   ```
+
+5. Renseignez dans `.env.local` :
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   SUPABASE_SERVICE_ROLE_KEY=eyJ...
+   ```
+
+Les migrations créent les tables (users, accounts, subscriptions, payments, invoices, teams, projects, notifications, settings, audit_logs, integrations, automation_workflows, workflow_steps, workflow_runs, execution_logs, automation_usage, marketplace_apps), les enums, les politiques Row Level Security (RLS) et les fonctions RPC (`increment_workflow_runs`, `bump_automation_usage`, `get_automation_usage`).
+
+---
+
 ## 💳 Intégration Stripe
 
 L'architecture de paiement est complète. Pour activer Stripe en production :
 
-1. Renseignez `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` dans `.env.local`
-2. Créez les produits/prix dans le dashboard Stripe
-3. Implémentez la logique dans `app/api/billing/checkout/route.ts` (création de session)
-4. Configurez le webhook `app/api/webhooks/stripe/route.ts`
-5. Synchronisez l'état des abonnements via les événements Stripe
+1. Renseignez `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` dans `.env.local`
+2. Créez les produits/prix dans le dashboard Stripe (un prix mensuel **et** annuel par plan)
+3. Copiez les IDs de prix dans les variables `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL`, `STRIPE_PRICE_BUSINESS_*`, `STRIPE_PRICE_ENTERPRISE_*`
+4. Configurez le webhook `app/api/webhooks/stripe/route.ts` avec l'URL `https://<votre-domaine>/api/webhooks/stripe`
+5. Synchronisez l'état des abonnements via les événements Stripe (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_succeeded`)
+
+Pour tester les webhooks en local :
+
+```bash
+stripe listen --forward-to http://localhost:12000/api/webhooks/stripe
+```
+
+---
+
+## 🤖 Configuration n8n (moteur d'automatisation)
+
+n8n est **optionnel**. Quand il est configuré, les workflows d'automatisation se synchronisent vers une instance n8n et s'y exécutent ; sinon, le moteur intégré gère l'exécution (bascule automatique, aucun échec visible).
+
+1. Déployez n8n ([self-hosted](https://docs.n8n.io/hosting/) ou [n8n Cloud](https://n8n.io/cloud/)).
+2. Créez une clé d'API n8n (**Settings → API**).
+3. Renseignez dans `.env.local` :
+
+   ```env
+   N8N_BASE_URL=https://n8n.votre-domaine.com
+   N8N_API_KEY=n8n_api_...
+   N8N_WEBHOOK_USER=nexus
+   ```
+
+**Comportement** :
+- `N8N_BASE_URL` + `N8N_API_KEY` définis → les nouvelles automatisations créent un workflow miroir dans n8n ; les exécutions sont dispatchées vers n8n puis mises en miroir dans `workflow_runs` / `execution_logs` (historique unifié).
+- n8n configuré mais injoignable → bascule automatique vers le moteur intégré.
+- n8n non configuré → moteur intégré uniquement.
+
+L'état du moteur est visible dans **Admin → Paramètres → Automatisations**.
 
 ---
 
 ## 🌐 Déploiement (Vercel)
 
 1. Poussez le dépôt sur GitHub
-2. Importez le projet sur [Vercel](https://vercel.com)
-3. Configurez les variables d'environnement (cf. `.env.example`)
-4. Déployez
+2. Importez le projet sur [Vercel](https://vercel.com) — Framework preset : **Next.js** (détecté automatiquement)
+3. Configurez les variables d'environnement (cf. `.env.example`) dans **Settings → Environment Variables** :
+
+   | Variable | Portée |
+   |---|---|
+   | `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_APP_NAME` | Application |
+   | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase (public) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase (server-only) |
+   | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe (public) |
+   | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | Stripe (server-only) |
+   | `ENCRYPTION_KEY` | Chiffrement tokens OAuth (server-only) |
+   | `N8N_BASE_URL` / `N8N_API_KEY` / `N8N_WEBHOOK_USER` | n8n (optionnel) |
+   | `OPENAI_API_KEY` | IA workflow generator (optionnel) |
+   | `RESEND_API_KEY` / `EMAIL_FROM` | Email (optionnel) |
+
+4. Déployez (`Deploy` → Vercel lance automatiquement `next build`)
+5. Mettez à jour les URLs de callback OAuth (Supabase) et le webhook Stripe avec l'URL Vercel
 
 La configuration `vercel.json` inclut les en-têtes de sécurité et la région de déploiement.
 
