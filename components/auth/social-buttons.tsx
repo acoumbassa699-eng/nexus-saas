@@ -48,19 +48,45 @@ export function SocialAuthButtons() {
       });
       const data = await res.json();
 
+      // If API returned failure/error
+      if (!res.ok || data?.success === false || data?.error) {
+        console.error(`[SocialAuthButtons] L'API a retourné une erreur pour ${provider} :`, data?.error);
+        toast({
+          title: "Erreur de connexion",
+          description: data?.error || "La connexion OAuth a échoué.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       // If a redirect URL was returned (Supabase configured), follow it.
       if (data?.data?.url) {
+        console.log(`[SocialAuthButtons] Redirection vers l'URL OAuth du fournisseur ${provider} :`, data.data.url);
         window.location.href = data.data.url;
         return;
       }
+
+      // If Supabase was configured but URL was not returned
+      if (data?.data && !data?.data?.mock && !data?.data?.url) {
+        console.error(`[SocialAuthButtons] Aucune URL retournée par l'API pour ${provider}.`);
+        toast({
+          title: "Erreur d'authentification",
+          description: "Le serveur n'a pas pu générer l'URL d'authentification.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       // Mock mode — go straight to the dashboard.
+      console.log(`[SocialAuthButtons] Mode mock activé pour ${provider}.`);
       toast({
         title: "Connexion réussie",
         description: "Bienvenue sur Nexus !",
         variant: "success",
       });
       router.push("/app/dashboard");
-    } catch {
+    } catch (error: any) {
+      console.error(`[SocialAuthButtons] Erreur lors de la requête OAuth pour ${provider} :`, error);
       toast({
         title: "Erreur",
         description: "La connexion a échoué. Réessayez.",
