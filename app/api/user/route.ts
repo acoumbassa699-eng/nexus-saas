@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { success } from "@/lib/api";
+import { success, error } from "@/lib/api";
 import { requireUser } from "@/lib/auth-api";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -39,6 +39,8 @@ export async function GET(request: NextRequest) {
           });
         }
       }
+      // Supabase configured but no valid session — do not leak mock data.
+      return error("Non authentifié", 401);
     }
   }
 
