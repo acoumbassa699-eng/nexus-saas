@@ -15,13 +15,19 @@ export type Feature =
   | "export"
   | "prioritySupport"
   | "dedicatedSupport"
-  | "customIntegrations";
+  | "customIntegrations"
+  | "automation"
+  | "aiWorkflowGenerator";
 
 export interface PlanLimits {
   projects: number; // Infinity for unlimited
   teamMembers: number;
   storageGb: number; // 0 = unlimited
   apiCallsPerMonth: number; // 0 = unlimited
+  /** Max active automation workflows per user. Infinity = unlimited. */
+  automationWorkflows: number;
+  /** Max automation executions per user per month. 0 = unlimited. */
+  automationExecutionsPerMonth: number;
 }
 
 export interface PlanPermissions {
@@ -51,6 +57,8 @@ export const planPermissions: Record<PlanId, PlanPermissions> = {
       teamMembers: 2,
       storageGb: 1,
       apiCallsPerMonth: 1000,
+      automationWorkflows: 5,
+      automationExecutionsPerMonth: 100,
     },
   },
   pro: {
@@ -66,6 +74,8 @@ export const planPermissions: Record<PlanId, PlanPermissions> = {
       teamMembers: 10,
       storageGb: 50,
       apiCallsPerMonth: 50000,
+      automationWorkflows: 50,
+      automationExecutionsPerMonth: 5000,
     },
   },
   business: {
@@ -81,6 +91,8 @@ export const planPermissions: Record<PlanId, PlanPermissions> = {
       teamMembers: Infinity,
       storageGb: 200,
       apiCallsPerMonth: 0, // unlimited
+      automationWorkflows: Infinity,
+      automationExecutionsPerMonth: 0, // unlimited
     },
   },
   enterprise: {
@@ -96,6 +108,8 @@ export const planPermissions: Record<PlanId, PlanPermissions> = {
       teamMembers: Infinity,
       storageGb: 0, // unlimited
       apiCallsPerMonth: 0, // unlimited
+      automationWorkflows: Infinity,
+      automationExecutionsPerMonth: 0, // unlimited
     },
   },
 };
@@ -127,6 +141,12 @@ export function hasFeature(plan: PlanId, feature: Feature): boolean {
       return p.support === "dedicated";
     case "customIntegrations":
       return p.customIntegrations;
+    case "automation":
+      // All plans can build automations, gated by limits instead.
+      return true;
+    case "aiWorkflowGenerator":
+      // AI natural-language→workflow is a Pro+ feature.
+      return planMeets(plan, "pro");
     case "projects":
     case "teamMembers":
     case "storage":
@@ -140,7 +160,13 @@ export function hasFeature(plan: PlanId, feature: Feature): boolean {
 /** Check a numeric limit (e.g. can create one more project). */
 export function withinLimit(
   plan: PlanId,
-  feature: "projects" | "teamMembers" | "storage" | "apiCalls",
+  feature:
+    | "projects"
+    | "teamMembers"
+    | "storage"
+    | "apiCalls"
+    | "automationWorkflows"
+    | "automationExecutions",
   current: number
 ): boolean {
   const limits = getPermissions(plan).limits;
@@ -153,6 +179,13 @@ export function withinLimit(
       return limits.storageGb === 0 || current < limits.storageGb;
     case "apiCalls":
       return limits.apiCallsPerMonth === 0 || current < limits.apiCallsPerMonth;
+    case "automationWorkflows":
+      return current < limits.automationWorkflows;
+    case "automationExecutions":
+      return (
+        limits.automationExecutionsPerMonth === 0 ||
+        current < limits.automationExecutionsPerMonth
+      );
     default:
       return false;
   }

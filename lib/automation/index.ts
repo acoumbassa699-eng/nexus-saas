@@ -1,5 +1,7 @@
 // Public entry point for the automation engine.
 export { executeWorkflow } from "./executor";
+export { runWorkflowViaEngine, getWorkflowN8nId } from "./engine";
+export type { WorkflowRow } from "./engine";
 export {
   renderTemplate,
   resolvePath,

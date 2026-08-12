@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ConnectorLogo } from "@/components/dashboard/connector-logo";
+import { WorkflowBuilder } from "@/components/dashboard/workflow-builder";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { connectors, connectorMap } from "@/lib/connectors/registry";
@@ -44,6 +45,11 @@ export default function AutomationsPage() {
   const [runs, setRuns] = React.useState<WorkflowRun[]>([]);
   const [runsLoading, setRunsLoading] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
+  const [builderOpen, setBuilderOpen] = React.useState(false);
+  const [engine, setEngine] = React.useState<{
+    engine: string;
+    n8nReachable: boolean;
+  } | null>(null);
 
   const loadWorkflows = React.useCallback(async () => {
     setLoading(true);
@@ -62,6 +68,16 @@ export default function AutomationsPage() {
   React.useEffect(() => {
     loadWorkflows();
   }, [loadWorkflows]);
+
+  // Fetch the active execution backend (n8n vs built-in) for the UI badge.
+  React.useEffect(() => {
+    fetch("/api/automations/engine", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) setEngine(json.data);
+      })
+      .catch(() => null);
+  }, []);
 
   const loadRuns = React.useCallback(async (id: string) => {
     setRunsLoading(true);
@@ -123,18 +139,26 @@ export default function AutomationsPage() {
     }
   };
 
-  const handleCreate = async () => {
+  const handleCreateFromBuilder = async (wf: {
+    name: string;
+    description: string;
+    steps: {
+      tempId: string;
+      stepType: "trigger" | "condition" | "action";
+      connectorId: string | null;
+      eventType: string | null;
+      actionType: string | null;
+      config: Record<string, unknown>;
+    }[];
+  }) => {
     const res = await fetch("/api/automations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: "Nouveau workflow",
-        description: "Décrivez votre automatisation...",
+        name: wf.name,
+        description: wf.description,
         status: "draft",
-        steps: [
-          { stepType: "trigger", connectorId: "github", eventType: "new_commit", position: 0, config: {} },
-          { stepType: "action", connectorId: "slack", actionType: "send_message", position: 1, config: {} },
-        ],
+        steps: wf.steps.map(({ tempId: _id, ...s }) => s),
       }),
     });
     const json = await res.json();
@@ -142,6 +166,12 @@ export default function AutomationsPage() {
       toast({ title: "Workflow créé", variant: "success" });
       loadWorkflows();
       setSelectedId(json.data.id);
+    } else {
+      toast({
+        title: "Échec de la création",
+        description: json.error ?? "Réessayez.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -160,11 +190,33 @@ export default function AutomationsPage() {
         title="Automatisations"
         description="Créez des workflows qui connectent vos applications et exécutent vos tâches automatiquement."
         actions={
-          <Button variant="gradient" onClick={handleCreate}>
+          <Button variant="gradient" onClick={() => setBuilderOpen(true)}>
             <Plus className="h-4 w-4" />
             Nouveau workflow
           </Button>
         }
+      />
+
+      {/* Engine status badge */}
+      {engine && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className={cn("h-2 w-2 rounded-full", engine.n8nReachable ? "bg-success" : "bg-muted-foreground")} />
+          Moteur d'exécution :{" "}
+          <Badge variant={engine.n8nReachable ? "success" : "glass"}>
+            {engine.engine === "n8n" ? "n8n" : "Moteur local"}
+          </Badge>
+          {!engine.n8nReachable && engine.engine === "builtin" && (
+            <span className="text-muted-foreground/70">
+              (n8n non configuré — bascule vers le moteur intégré)
+            </span>
+          )}
+        </div>
+      )}
+
+      <WorkflowBuilder
+        open={builderOpen}
+        onOpenChange={setBuilderOpen}
+        onCreate={handleCreateFromBuilder}
       />
 
       {/* Stats */}

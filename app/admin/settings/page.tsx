@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Save, Globe, Mail, CreditCard, Shield, Server } from "lucide-react";
+import { Save, Globe, Mail, CreditCard, Shield, Server, Workflow, Cpu } from "lucide-react";
 import {
   Card,
   CardHeader,
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import {
   Tabs,
   TabsContent,
@@ -45,6 +46,23 @@ export default function AdminSettingsPage() {
   const toggle = (key: keyof typeof settings) =>
     setSettings({ ...settings, [key]: !settings[key] });
 
+  // n8n engine status (read-only diagnostic — configuration is env-driven).
+  const [engine, setEngine] = React.useState<{
+    engine: string;
+    n8nConfigured: boolean;
+    n8nReachable: boolean;
+    fallbackAvailable: boolean;
+  } | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/automations/engine", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success) setEngine(json.data);
+      })
+      .catch(() => null);
+  }, []);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -53,11 +71,12 @@ export default function AdminSettingsPage() {
       />
 
       <Tabs defaultValue="general">
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:w-fit">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 lg:w-fit">
           <TabsTrigger value="general" className="gap-1.5"><Globe className="h-3.5 w-3.5" />Général</TabsTrigger>
           <TabsTrigger value="auth" className="gap-1.5"><Shield className="h-3.5 w-3.5" />Auth</TabsTrigger>
           <TabsTrigger value="payments" className="gap-1.5"><CreditCard className="h-3.5 w-3.5" />Paiements</TabsTrigger>
           <TabsTrigger value="system" className="gap-1.5"><Server className="h-3.5 w-3.5" />Système</TabsTrigger>
+          <TabsTrigger value="automation" className="gap-1.5"><Workflow className="h-3.5 w-3.5" />Automatisations</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
@@ -213,6 +232,92 @@ export default function AdminSettingsPage() {
                   onCheckedChange={() => toggle("maintenanceMode")}
                 />
               </div>
+              <Button variant="gradient" onClick={onSave}>
+                <Save className="h-4 w-4" />
+                Enregistrer
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="automation">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Cpu className="h-5 w-5 text-primary" />
+                Moteur d'automatisation
+              </CardTitle>
+              <CardDescription>
+                Configuration du moteur d'exécution des workflows. n8n est
+                utilisé comme moteur de production lorsqu'il est configuré ;
+                le moteur intégré prend le relais automatiquement sinon.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-sm text-muted-foreground">Moteur actif</p>
+                  {engine ? (
+                    <div className="mt-1 flex items-center gap-2">
+                      <Badge variant={engine.engine === "n8n" ? "success" : "glass"}>
+                        {engine.engine === "n8n" ? "n8n" : "Moteur intégré"}
+                      </Badge>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-lg font-bold">—</p>
+                  )}
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-sm text-muted-foreground">État n8n</p>
+                  {engine ? (
+                    <div className="mt-1 flex items-center gap-2">
+                      <span
+                        className={
+                          "h-2 w-2 rounded-full " +
+                          (engine.n8nReachable
+                            ? "bg-success"
+                            : engine.n8nConfigured
+                            ? "bg-warning"
+                            : "bg-muted-foreground")
+                        }
+                      />
+                      <p className="text-lg font-bold">
+                        {engine.n8nReachable
+                          ? "Connecté"
+                          : engine.n8nConfigured
+                          ? "Injoignable"
+                          : "Non configuré"}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-lg font-bold">—</p>
+                  )}
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-3">
+                <h4 className="text-sm font-medium">Configuration</h4>
+                <p className="text-sm text-muted-foreground">
+                  Le moteur n8n se configure via les variables d'environnement
+                  du serveur (lecture seule côté interface) :
+                </p>
+                <div className="rounded-lg bg-muted/50 p-4 font-mono text-xs space-y-1">
+                  <p><span className="text-muted-foreground">N8N_BASE_URL=</span>https://n8n.exemple.com</p>
+                  <p><span className="text-muted-foreground">N8N_API_KEY=</span>n8n_api_***</p>
+                  <p><span className="text-muted-foreground">N8N_WEBHOOK_USER=</span>nexus</p>
+                </div>
+                <div className="rounded-lg border border-success/30 bg-success/5 p-4">
+                  <p className="text-sm font-medium text-success">Bascule automatique</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Lorsque n8n est configuré mais injoignable, les exécutions
+                    basculent vers le moteur intégré — aucun échec visible pour
+                    les utilisateurs. Les quotas et l'historique restent unifiés.
+                  </p>
+                </div>
+              </div>
+
               <Button variant="gradient" onClick={onSave}>
                 <Save className="h-4 w-4" />
                 Enregistrer

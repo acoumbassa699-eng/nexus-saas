@@ -32,6 +32,14 @@ export const env = {
   // Email
   resendApiKey: required("RESEND_API_KEY"),
   emailFrom: required("EMAIL_FROM", "Nexus <noreply@nexus.io>"),
+
+  // n8n automation engine (server-only — NEVER expose).
+  // When set, workflow execution is delegated to a self-hosted/cloud n8n
+  // instance via its REST API. When unset, the built-in custom executor
+  // runs workflows directly (mock/degraded mode).
+  n8nBaseUrl: required("N8N_BASE_URL"),
+  n8nApiKey: required("N8N_API_KEY"),
+  n8nWebhookUser: required("N8N_WEBHOOK_USER", "nexus"),
 };
 
 // Feature flags that gracefully degrade when a service isn't configured.
@@ -44,3 +52,8 @@ export const isSupabaseAdminConfigured = (): boolean =>
 
 export const isStripeConfigured = (): boolean =>
   Boolean(env.stripeSecretKey && env.stripePublishableKey);
+
+// n8n is optional — when configured, workflows are executed by the n8n
+// engine; otherwise the built-in custom executor handles them.
+export const isN8nConfigured = (): boolean =>
+  Boolean(env.n8nBaseUrl && env.n8nApiKey);

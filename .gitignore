@@ -53,3 +53,6 @@ Thumbs.db
 
 # Agent temp
 .agent_tmp/
+
+# Supabase CLI local artifacts (link metadata, temp files)
+supabase/.temp/
