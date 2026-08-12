@@ -7,9 +7,24 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
+const getAppUrl = (): string => {
+  const nextPublicAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const isProd = process.env.NODE_ENV === "production";
+
+  if (nextPublicAppUrl && !(isProd && nextPublicAppUrl.includes("localhost"))) {
+    return nextPublicAppUrl;
+  }
+
+  if (isProd && process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+
+  return "http://localhost:12000";
+};
+
 export const env = {
   // Application
-  appUrl: required("NEXT_PUBLIC_APP_URL", "http://localhost:12000"),
+  appUrl: getAppUrl(),
   appName: required("NEXT_PUBLIC_APP_NAME", "Nexus"),
   nodeEnv: process.env.NODE_ENV ?? "development",
   isProduction: process.env.NODE_ENV === "production",
