@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { SocialAuthButtons } from "@/components/auth/social-buttons";
 import { toast } from "@/hooks/use-toast";
 import { isValidEmail } from "@/lib/utils";
+import { login } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,13 +32,19 @@ export default function LoginPage() {
     ev.preventDefault();
     if (!validate()) return;
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1200));
+    const result = await login(form.email, form.password);
     setLoading(false);
-    // Mock session cookie so the route protection middleware allows access.
-    document.cookie = "nexus-session=mock_session_token; path=/; max-age=604800; samesite=lax";
+    if (!result.success) {
+      toast({
+        title: "Connexion échouée",
+        description: result.error ?? "Identifiants invalides.",
+        variant: "destructive",
+      });
+      return;
+    }
     toast({
       title: "Connexion réussie",
-      description: "Bienvenue, Alex ! Redirection...",
+      description: "Redirection vers votre tableau de bord...",
       variant: "success",
     });
     router.push("/app/dashboard");

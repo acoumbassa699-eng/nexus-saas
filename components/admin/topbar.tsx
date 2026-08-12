@@ -92,7 +92,8 @@ export function AdminTopbar({ onMenuClick }: AdminTopbarProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
-              onClick={() => {
+              onClick={async () => {
+                await fetch("/api/auth/logout", { method: "POST" });
                 toast({ title: "Déconnexion" });
                 router.push("/login");
               }}

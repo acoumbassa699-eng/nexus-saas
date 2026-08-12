@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { SocialAuthButtons } from "@/components/auth/social-buttons";
 import { toast } from "@/hooks/use-toast";
 import { isValidEmail } from "@/lib/utils";
+import { signup } from "@/lib/auth-client";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -48,8 +49,16 @@ export default function SignupPage() {
     ev.preventDefault();
     if (!validate()) return;
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1500));
+    const result = await signup(form.name, form.email, form.password);
     setLoading(false);
+    if (!result.success) {
+      toast({
+        title: "Inscription échouée",
+        description: result.error ?? "Impossible de créer le compte.",
+        variant: "destructive",
+      });
+      return;
+    }
     toast({
       title: "Compte créé !",
       description: "Un email de vérification vous a été envoyé.",

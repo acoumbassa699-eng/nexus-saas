@@ -314,7 +314,7 @@ create policy "teams_select_member" on public.teams
   for select using (
     exists (
       select 1 from public.organizations o
-      where o.id = team.organization_id and o.owner_id = auth.uid()
+      where o.id = teams.organization_id and o.owner_id = auth.uid()
     )
     or exists (
       select 1 from public.team_members tm
@@ -327,7 +327,7 @@ create policy "teams_modify_owner" on public.teams
   for all using (
     exists (
       select 1 from public.organizations o
-      where o.id = team.organization_id and o.owner_id = auth.uid()
+      where o.id = teams.organization_id and o.owner_id = auth.uid()
     )
   );
 

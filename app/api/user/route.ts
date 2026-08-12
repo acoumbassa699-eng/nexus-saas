@@ -22,13 +22,20 @@ export async function GET(request: NextRequest) {
           .single() as unknown as { data: { id: string; full_name: string | null; email: string; avatar_url: string | null; role: string } | null };
 
         if (profile) {
+          const { data: sub } = await supabase
+            .from("subscriptions")
+            .select("plan_id")
+            .eq("user_id", profile.id)
+            .eq("status", "active")
+            .maybeSingle() as unknown as { data: { plan_id: string } | null };
+
           return success({
             id: profile.id,
             name: profile.full_name ?? "Utilisateur",
             email: profile.email,
             avatarUrl: profile.avatar_url,
             role: profile.role,
-            plan: "pro", // fetched from subscriptions in production
+            plan: sub?.plan_id ?? "free",
           });
         }
       }

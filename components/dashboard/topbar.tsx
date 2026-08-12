@@ -31,6 +31,7 @@ import {
 import { currentUser, notifications as mockNotifications } from "@/lib/mock-data";
 import { getInitials } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
+import { getCurrentUser } from "@/lib/auth-client";
 
 interface TopbarProps {
   onMenuClick: () => void;
@@ -38,11 +39,33 @@ interface TopbarProps {
 
 export function Topbar({ onMenuClick }: TopbarProps) {
   const router = useRouter();
+  const [user, setUser] = React.useState(currentUser);
   const unreadCount = mockNotifications.filter((n) => !n.read).length;
 
-  const handleLogout = () => {
-    // Clear the mock session cookie.
-    document.cookie = "nexus-session=; path=/; max-age=0";
+  React.useEffect(() => {
+    getCurrentUser().then((res) => {
+      if (res.success && res.data) {
+        const d = res.data as {
+          name?: string;
+          email?: string;
+          avatarUrl?: string | null;
+          role?: string;
+          plan?: string;
+        };
+        setUser((prev) => ({
+          ...prev,
+          name: d.name ?? prev.name,
+          email: d.email ?? prev.email,
+          avatarUrl: d.avatarUrl ?? prev.avatarUrl,
+          role: (d.role as typeof prev.role) ?? prev.role,
+          plan: (d.plan as typeof prev.plan) ?? prev.plan,
+        }));
+      }
+    });
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
     toast({
       title: "Déconnexion",
       description: "À bientôt !",
@@ -141,14 +164,14 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-2 rounded-lg border border-border bg-card/50 py-1 pl-1 pr-2 transition-colors hover:bg-card">
               <Avatar className="h-8 w-8">
-                <AvatarImage src={currentUser.avatarUrl} alt={currentUser.name} />
-                <AvatarFallback>{getInitials(currentUser.name)}</AvatarFallback>
+                <AvatarImage src={user.avatarUrl} alt={user.name} />
+                <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
               </Avatar>
               <div className="hidden text-left sm:block">
                 <p className="text-sm font-medium leading-none">
-                  {currentUser.name}
+                  {user.name}
                 </p>
-                <p className="text-xs text-muted-foreground">Plan {currentUser.plan}</p>
+                <p className="text-xs text-muted-foreground">Plan {user.plan}</p>
               </div>
               <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
             </button>
@@ -157,12 +180,12 @@ export function Topbar({ onMenuClick }: TopbarProps) {
             <DropdownMenuLabel>
               <div className="flex items-center gap-3">
                 <Avatar className="h-10 w-10">
-                  <AvatarImage src={currentUser.avatarUrl} alt={currentUser.name} />
-                  <AvatarFallback>{getInitials(currentUser.name)}</AvatarFallback>
+                  <AvatarImage src={user.avatarUrl} alt={user.name} />
+                  <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="text-sm font-medium">{currentUser.name}</p>
-                  <p className="text-xs text-muted-foreground">{currentUser.email}</p>
+                  <p className="text-sm font-medium">{user.name}</p>
+                  <p className="text-xs text-muted-foreground">{user.email}</p>
                 </div>
               </div>
             </DropdownMenuLabel>

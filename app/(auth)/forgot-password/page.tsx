@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { isValidEmail } from "@/lib/utils";
+import { forgotPassword } from "@/lib/auth-client";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -29,8 +30,16 @@ export default function ForgotPasswordPage() {
     }
     setError("");
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1500));
+    const result = await forgotPassword(email);
     setLoading(false);
+    if (!result.success) {
+      toast({
+        title: "Erreur",
+        description: result.error ?? "Impossible d'envoyer l'email.",
+        variant: "destructive",
+      });
+      return;
+    }
     setSent(true);
     toast({
       title: "Email envoyé",
