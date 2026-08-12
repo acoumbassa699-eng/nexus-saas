@@ -50,6 +50,22 @@ The app is now in **live Supabase mode** for auth/DB (`.env.local` configured).
 - Verified end-to-end: login form → session cookie → `/app/dashboard` → real profile shown.
 - Stripe is still in mock mode (awaiting live keys).
 
+## Integrations & Automation layer (new)
+A universal integrations + automation layer added on top of the existing SaaS without touching existing features.
+- `supabase/migrations/0002_integrations_automation.sql` — 8 new tables (`integrations`, `oauth_connections`, `integration_tokens`, `automation_workflows`, `workflow_steps`, `workflow_runs`, `execution_logs`, `marketplace_apps`), 8 enums, RLS on all tables, `increment_workflow_runs` RPC. **Applied to live Supabase** (project qcamtrarfeeewqwjmlgt).
+- `types/integrations.ts` — canonical types (Integration, AutomationWorkflow, WorkflowStep, WorkflowRun, MarketplaceApp, ConnectorAction/Event/Field, enums).
+- `lib/connectors/` — connector registry: ~25 connectors (GitHub, GitLab, Bitbucket, Google suite, Slack, Discord, Notion, Jira, Linear, social, AWS, Cloudflare, etc.). `registry.ts` (definitions), `types.ts` (contracts, imports action/event from `types/integrations.ts`), `oauth.ts` (authorize URL + token exchange + refresh), `crypto.ts` (token encryption with AES-256-GCM), `index.ts` (public barrel).
+- `lib/automation/` — automation engine: `types.ts` (trigger/condition/action types, template engine `{{payload.x}}`, condition evaluator), `executor.ts` (runs a workflow: creates `workflow_runs` row, processes ordered steps, persists `execution_logs`, finalizes status — uses admin client to bypass RLS for webhook-triggered background execution), `index.ts` (barrel).
+- `lib/integrations-mock-data.ts` — mock fallback data + `connectorBranding` (emoji/color lookup).
+- API routes: `/api/integrations` (GET connected/available, POST connect via oauth2/api_key), `/api/integrations/[id]` (PATCH/DELETE), `/api/integrations/oauth/callback` (OAuth code exchange → persist encrypted token → redirect), `/api/automations` (GET/POST workflows), `/api/automations/[id]` (GET/PATCH/DELETE + POST to test-trigger), `/api/automations/[id]/runs` (execution history), `/api/marketplace` (public catalog read with category/q filters), `/api/webhooks/integrations/[connectorId]` (inbound webhook receiver — fire-and-forget execution).
+- UI pages: `/app/integrations` (hub: stats, connected apps, available connectors with search), `/app/automations` (workflow list + detail with pipeline visualization + execution history + test/create/toggle/delete), `/marketplace` (public catalog: hero, featured, category filters, partner CTA).
+- Sidebar: new "Automatisation" section (Intégrations, Automatisations) + Marketplace under Ressources.
+- OAuth credentials per connector come from env vars named in each connector's `oauth.clientIdEnv`/`clientSecretEnv`; if unset, the connect endpoint returns 503 with a clear message (graceful, no crash).
+- Token encryption: `lib/connectors/crypto.ts` uses AES-256-GCM with `ENCRYPTION_KEY` env var (32 bytes); falls back to a derived dev key if unset.
+- **Important**: API route files can ONLY export HTTP methods (GET/POST/etc.) — no `export const _foo`. Next.js build rejects other exports from `route.ts`.
+- **Important**: pages using `useSearchParams()` must wrap the consumer in `<Suspense>` for static prerendering.
+- Toast system: `import { toast } from "@/hooks/use-toast"` with `{ title, description, variant }` (NOT sonner's `toast.success()`).
+
 ## Conventions
 - French UI text throughout (toasts, labels, errors)
 - Comments in English, only where non-obvious

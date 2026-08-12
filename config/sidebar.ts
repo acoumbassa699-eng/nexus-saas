@@ -9,6 +9,8 @@ import {
   LifeBuoy,
   BookOpen,
   Bell,
+  Zap,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,6 +37,13 @@ export const sidebarSections: SidebarSection[] = [
     ],
   },
   {
+    title: "Automatisation",
+    items: [
+      { title: "Intégrations", href: "/app/integrations", icon: Zap, badge: "Nouveau" },
+      { title: "Automatisations", href: "/app/automations", icon: Workflow, badge: "Nouveau" },
+    ],
+  },
+  {
     title: "Facturation",
     items: [
       { title: "Paiements", href: "/app/payments", icon: CreditCard },
@@ -51,6 +60,7 @@ export const sidebarSections: SidebarSection[] = [
   {
     title: "Ressources",
     items: [
+      { title: "Marketplace", href: "/marketplace", icon: BookOpen },
       { title: "Support", href: "/app/support", icon: LifeBuoy },
       { title: "Documentation", href: "/docs", icon: BookOpen },
     ],
