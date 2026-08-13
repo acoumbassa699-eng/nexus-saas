@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { success, error, validateBody } from "@/lib/api";
 import { isValidEmail } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/env";
+import { env, isSupabaseConfigured } from "@/lib/env";
 
 interface SignupBody {
   name: string;
@@ -26,13 +26,26 @@ export async function POST(request: NextRequest) {
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
     if (supabase) {
+      // Route the confirmation link through the v0 redirect proxy so the
+      // emailed link reaches this preview / deployment and lands on /auth/callback.
+      const emailRedirectTo =
+        process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
+        `${env.appUrl}/auth/callback`;
+
       const { data, error: authError } = await supabase.auth.signUp({
         email: body.email,
         password: body.password,
-        options: { data: { full_name: body.name } },
+        options: {
+          data: { full_name: body.name },
+          emailRedirectTo,
+        },
       });
 
-      if (authError) return error(authError.message, 400);
+      if (authError) {
+        // Pass through actionable signals (weak password, rate limits, already
+        // registered) so the user knows what to fix.
+        return error(authError.message, authError.status ?? 400);
+      }
 
       const emailSent = !data.session;
       return success(

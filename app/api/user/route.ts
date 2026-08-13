@@ -24,10 +24,10 @@ export async function GET(request: NextRequest) {
         if (profile) {
           const { data: sub } = await supabase
             .from("subscriptions")
-            .select("plan_id")
+            .select("plan")
             .eq("user_id", profile.id)
             .eq("status", "active")
-            .maybeSingle() as unknown as { data: { plan_id: string } | null };
+            .maybeSingle() as unknown as { data: { plan: string } | null };
 
           return success({
             id: profile.id,
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
             email: profile.email,
             avatarUrl: profile.avatar_url,
             role: profile.role,
-            plan: sub?.plan_id ?? "free",
+            plan: sub?.plan ?? "free",
           });
         }
       }

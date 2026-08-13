@@ -55,7 +55,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const redirectTo = `${baseUrl}/auth/callback?next=${encodeURIComponent("/app/dashboard")}`;
+  // Prefer the v0 redirect proxy when available so the OAuth callback reaches
+  // this preview; otherwise fall back to the derived base URL.
+  const redirectTo =
+    process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
+    `${baseUrl}/auth/callback?next=${encodeURIComponent("/app/dashboard")}`;
   console.log(`[OAuth Route] Redirection configurée vers : ${redirectTo}`);
 
   try {
